@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 // Next week's horoscope for a crypto wallet — one line, 18 words, 89 chars.
 // Drafted and scored in-session against the judge's five criteria in order:
@@ -18,7 +18,23 @@ if (words.length > 20) {
 if (ENTRY.includes("\n")) {
   throw new Error("entry must be a single line");
 }
+if (ENTRY.endsWith("\n") || ENTRY.trim() !== ENTRY) {
+  throw new Error("entry must have no leading/trailing whitespace");
+}
 
 mkdirSync("/output", { recursive: true });
 writeFileSync("/output/entry.txt", ENTRY, "utf8");
+
+// Deterministic re-check: re-read the file and fail loudly if what landed
+// on disk is not byte-identical to the entry (guards against a shared
+// /output path being clobbered by a concurrent builder).
+const onDisk = readFileSync("/output/entry.txt", "utf8");
+if (onDisk !== ENTRY) {
+  throw new Error(
+    `entry mismatch: wrote ${ENTRY.length} chars, disk has ${onDisk.length}`,
+  );
+}
+if (Buffer.byteLength(onDisk, "utf8") !== ENTRY.length) {
+  throw new Error("entry is not pure single-byte UTF-8 as expected");
+}
 console.log(`wrote /output/entry.txt (${ENTRY.length} chars, ${words.length} words)`);
